@@ -1,0 +1,13 @@
+/build/
+/dl/
+/out/
+
+# kbuild output of the out-of-tree drivers
+/drivers/**/*.o
+/drivers/**/*.ko
+/drivers/**/*.a
+/drivers/**/*.mod
+/drivers/**/*.mod.c
+/drivers/**/.*.cmd
+/drivers/**/modules.order
+/drivers/**/Module.symvers

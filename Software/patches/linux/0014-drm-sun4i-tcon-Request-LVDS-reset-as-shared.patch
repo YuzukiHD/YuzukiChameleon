@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jernej Skrabec <jernej.skrabec@gmail.com>
+Date: Thu, 26 Nov 2026 22:44:26 +0100
+Subject: [PATCH 14/26] drm/sun4i: tcon: Request LVDS reset as shared
+
+H616, and other SoCs with the same die like T507, have one LVDS reset
+line for both TCON LCDs. The TCON driver requests it exclusively, so the
+second TCON LCD fails to get it with -EBUSY and the display pipeline
+doesn't come up when both TCON LCDs are enabled.
+
+Request the LVDS reset as shared. The driver only pulses it once in bind
+with reset_control_reset(), which is fine for shared resets, since the
+reset core triggers it only once.
+
+Signed-off-by: Jernej Skrabec <jernej.skrabec@gmail.com>
+---
+ drivers/gpu/drm/sun4i/sun4i_tcon.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/sun4i/sun4i_tcon.c b/drivers/gpu/drm/sun4i/sun4i_tcon.c
+index 20740fa10..77b6026bc 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_tcon.c
++++ b/drivers/gpu/drm/sun4i/sun4i_tcon.c
+@@ -1170,8 +1170,11 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
+ 		 *
+ 		 * If the property is missing, just disable LVDS, and
+ 		 * print a warning.
++		 *
++		 * The reset is shared, since some SoCs have one LVDS reset
++		 * line for multiple TCONs.
+ 		 */
+-		tcon->lvds_rst = devm_reset_control_get_optional(dev, "lvds");
++		tcon->lvds_rst = devm_reset_control_get_optional_shared(dev, "lvds");
+ 		if (IS_ERR(tcon->lvds_rst)) {
+ 			dev_err(dev, "Couldn't get our reset line\n");
+ 			return PTR_ERR(tcon->lvds_rst);
+-- 
+2.53.0
+

@@ -1,0 +1,30 @@
+From 0c3777e4efea52fd67462d5dbbc75d5687e669c9 Mon Sep 17 00:00:00 2001
+From: YuzukiTsuru <gloomyghost@gloomyghost.com>
+Date: Mon, 28 Dec 2026 22:51:27 +0800
+Subject: [PATCH] arm64: dts: allwinner: chameleon: make the Wi-Fi host-wake
+ edge triggered
+
+The XR829 signals new data on its host-wake line with an edge.
+
+Assisted-by: Claude:claude-sonnet-5-6
+Signed-off-by: YuzukiTsuru <gloomyghost@gloomyghost.com>
+---
+ .../arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts b/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts
+index bf5339871..332669641 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts
+@@ -146,7 +146,7 @@ &mmc1 {
+ 	sdio_wifi: wifi@1 {
+ 		reg = <1>;
+ 		interrupt-parent = <&pio>;
+-		interrupts = <6 12 IRQ_TYPE_LEVEL_LOW>;  /* PG12 */
++		interrupts = <6 12 IRQ_TYPE_EDGE_RISING>;  /* PG12 */
+ 		interrupt-names = "host-wake";
+ 	};
+ };
+-- 
+2.53.0
+

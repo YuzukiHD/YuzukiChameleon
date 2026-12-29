@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jernej Skrabec <jernej.skrabec@gmail.com>
+Date: Thu, 26 Nov 2026 22:44:27 +0100
+Subject: [PATCH 15/26] drm/sun4i: tcon-top: Route LCD TCONs to the LCD pins
+
+TCON TOP selects whether the LCD pins are driven by TCON LCD or TCON TV.
+The driver never programs that and relies on the reset value, which
+selects TCON LCD. Since the reset is only deasserted, a different value
+set by the bootloader would survive and LCD output wouldn't reach the
+pins.
+
+Select TCON LCD explicitly, like the vendor driver does. Nothing in the
+driver uses TCON TV for the LCD pins.
+
+Signed-off-by: Jernej Skrabec <jernej.skrabec@gmail.com>
+---
+ drivers/gpu/drm/sun4i/sun8i_tcon_top.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/gpu/drm/sun4i/sun8i_tcon_top.c b/drivers/gpu/drm/sun4i/sun8i_tcon_top.c
+index 5ea55a284..c7d03c37f 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_tcon_top.c
++++ b/drivers/gpu/drm/sun4i/sun8i_tcon_top.c
+@@ -226,6 +226,8 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
+ 		goto err_assert_reset;
+ 	}
+ 
++	/* Route LCD TCONs, not TV TCONs, to the LCD pins */
++	writel(0, regs + TCON_TOP_TCON_TV_SETUP_REG);
+ 	writel(0, regs + TCON_TOP_PORT_SEL_REG);
+ 	writel(0, regs + TCON_TOP_GATE_SRC_REG);
+ 
+-- 
+2.53.0
+

@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Arun Iyengar <aiyengar1990@gmail.com>
+Date: Sat, 12 Dec 2026 19:57:50 +0000
+Subject: [PATCH 25/26] clk: sunxi-ng: h616: Lower the GPU bypass clock to 300
+ MHz
+
+Chen-Yu Tsai pointed out that the GPU runs from GPU_CLK1 while the GPU
+PLL changes rate. GPU_CLK1 is 400 MHz, so on a switch between the 306
+and 336 MHz operating points queued in sunxi/dt-for-7.5 the GPU briefly
+runs at 400 MHz on 0.81 V, where that table allows at most 336 MHz.
+No failure from this was seen in testing.
+
+Set the GPU_CLK1 divider to 4, for 300 MHz, below the lowest point.
+
+Suggested-by: Chen-Yu Tsai <wens@kernel.org>
+Signed-off-by: Arun Iyengar <aiyengar1990@gmail.com>
+---
+ drivers/clk/sunxi-ng/ccu-sun50i-h616.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/clk/sunxi-ng/ccu-sun50i-h616.c b/drivers/clk/sunxi-ng/ccu-sun50i-h616.c
+index 6af0c1318..9fbf5f6f2 100644
+--- a/drivers/clk/sunxi-ng/ccu-sun50i-h616.c
++++ b/drivers/clk/sunxi-ng/ccu-sun50i-h616.c
+@@ -1155,7 +1155,7 @@ static struct ccu_mux_nb sun50i_h616_gpu_nb = {
+ 	.common		= &gpu0_clk.common,
+ 	.cm		= &gpu0_clk.mux,
+ 	.delay_us	= 1, /* manual doesn't really say */
+-	.bypass_index	= 1, /* GPU_CLK1@400MHz */
++	.bypass_index	= 1, /* GPU_CLK1@300MHz */
+ };
+ 
+ static struct ccu_pll_nb sun50i_h616_pll_gpu_nb = {
+@@ -1215,11 +1215,11 @@ static int sun50i_h616_ccu_probe(struct platform_device *pdev)
+ 	writel(val, reg + SUN50I_H616_PLL_AUDIO_REG);
+ 
+ 	/*
+-	 * Set the input-divider for the gpu1 clock to 3, to reach a safe 400 MHz.
++	 * Set the input-divider for the gpu1 clock to 4, to reach a safe 300 MHz.
+ 	 */
+ 	val = readl(reg + SUN50I_H616_GPU_CLK1_REG);
+ 	val &= ~GENMASK(1, 0);
+-	val |= 2;
++	val |= 3;
+ 	writel(val, reg + SUN50I_H616_GPU_CLK1_REG);
+ 
+ 	/*
+-- 
+2.53.0
+

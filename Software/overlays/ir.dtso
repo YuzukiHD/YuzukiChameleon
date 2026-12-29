@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+// ir on PH10 (40-pin header)
+/dts-v1/;
+/plugin/;
+
+&pio {
+	chameleon_ir_pins: chameleon-ir-pins {
+		pins = "PH10";
+		function = "ir_rx";
+	};
+};
+
+&ir {
+	pinctrl-names = "default";
+	pinctrl-0 = <&chameleon_ir_pins>;
+	status = "okay";
+};

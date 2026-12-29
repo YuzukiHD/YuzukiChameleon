@@ -1,0 +1,10 @@
+[Unit]
+Description=Unmute the Chameleon line output
+After=sound.target alsa-restore.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/chameleon-audio-init
+
+[Install]
+WantedBy=multi-user.target

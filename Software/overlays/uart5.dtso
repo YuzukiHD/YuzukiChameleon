@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+// uart5 on PH2, PH3 (40-pin header)
+/dts-v1/;
+/plugin/;
+
+&pio {
+	chameleon_uart5_pins: chameleon-uart5-pins {
+		pins = "PH2", "PH3";
+		function = "uart5";
+	};
+};
+
+&uart5 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&chameleon_uart5_pins>;
+	status = "okay";
+};

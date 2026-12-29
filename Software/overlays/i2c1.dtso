@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+// i2c1 on PI7, PI8 (40-pin header)
+/dts-v1/;
+/plugin/;
+
+&pio {
+	chameleon_i2c1_pins: chameleon-i2c1-pins {
+		pins = "PI7", "PI8";
+		function = "i2c1";
+	};
+};
+
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&chameleon_i2c1_pins>;
+	status = "okay";
+};

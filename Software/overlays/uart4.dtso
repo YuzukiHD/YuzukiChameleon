@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+// uart4 on PI13, PI14 (40-pin header)
+/dts-v1/;
+/plugin/;
+
+&pio {
+	chameleon_uart4_pins: chameleon-uart4-pins {
+		pins = "PI13", "PI14";
+		function = "uart4";
+	};
+};
+
+&uart4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&chameleon_uart4_pins>;
+	status = "okay";
+};

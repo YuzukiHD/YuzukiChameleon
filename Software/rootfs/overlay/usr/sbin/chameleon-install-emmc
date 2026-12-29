@@ -1,0 +1,31 @@
+#!/bin/bash
+# Copy the running SD card system to the on-board eMMC. Erases the eMMC.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
+
+emmc=
+for d in /sys/block/mmcblk?; do
+	[ "$(cat "$d/device/type")" = MMC ] && emmc=/dev/${d##*/}
+done
+[ -n "$emmc" ] || { echo "no eMMC found" >&2; exit 1; }
+rootdisk=/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")
+[ "$emmc" != "$rootdisk" ] || { echo "already running from eMMC" >&2; exit 1; }
+! grep -q "^$emmc" /proc/mounts || { echo "$emmc is mounted; unmount it first" >&2; exit 1; }
+
+lsblk "$emmc"
+read -rp "ALL DATA on $emmc will be erased. Type 'erase' to continue: " answer
+[ "$answer" = erase ] || exit 1
+
+printf 'label: dos\nstart=32768, type=83, bootable\n' | sfdisk -q --wipe always "$emmc"
+udevadm settle
+# A different label than the card, so the two can never be confused.
+mkfs.ext4 -q -F -L chameleon-emmc "${emmc}p1"
+mnt=$(mktemp -d)
+trap 'umount "$mnt" 2>/dev/null; rmdir "$mnt"' EXIT
+mount "${emmc}p1" "$mnt"
+rsync -aHAXx / "$mnt/"
+sed -i 's/LABEL=chameleon-root/LABEL=chameleon-emmc/' \
+	"$mnt/etc/fstab" "$mnt/etc/default/chameleon-boot" "$mnt/boot/extlinux/extlinux.conf"
+dd if=/usr/lib/chameleon/u-boot-sunxi-with-spl.bin of="$emmc" bs=1K seek=8 conv=fsync status=none
+sync
+echo "Done. Power off, remove the SD card and power on again."

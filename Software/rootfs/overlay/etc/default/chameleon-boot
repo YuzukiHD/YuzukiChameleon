@@ -1,0 +1,9 @@
+# Used by chameleon-update-extlinux. Run it again after editing this file.
+CMDLINE="root=LABEL=chameleon-root rootwait rw console=ttyS0,115200 console=tty1 quiet"
+
+# Header overlays from /boot/overlays, space separated, e.g. "i2c0 uart5".
+OVERLAYS=""
+
+# Composite video on the AV jack cannot be sensed and stays off while HDMI is
+# connected. To turn it on, add to CMDLINE: video=Composite-1:720x576@50e
+# (NTSC: video=Composite-1:720x480@60e)

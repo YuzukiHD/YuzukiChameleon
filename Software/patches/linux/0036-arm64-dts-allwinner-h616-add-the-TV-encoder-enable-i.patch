@@ -1,0 +1,91 @@
+From 22efaed22668381b4380df33b9b9e47e06aac926 Mon Sep 17 00:00:00 2001
+From: YuzukiTsuru <gloomyghost@gloomyghost.com>
+Date: Tue, 29 Dec 2026 05:23:59 +0800
+Subject: [PATCH] arm64: dts: allwinner: h616: add the TV encoder, enable it on
+ the Chameleon
+
+Assisted-by: Claude:claude-sonnet-5-6
+Signed-off-by: YuzukiTsuru <gloomyghost@gloomyghost.com>
+---
+ .../arm64/boot/dts/allwinner/sun50i-h616.dtsi | 29 +++++++++++++++++++
+ .../sun50i-h618-yuzukihd-chameleon.dts        | 10 +++++++
+ 2 files changed, 39 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+index deb5b591f..1ef37fabe 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+@@ -354,6 +354,10 @@ ths_calibration: thermal-sensor-calibration@14 {
+ 				reg = <0x14 0x8>;
+ 			};
+ 
++			tve_calibration: tv-encoder-calibration@2c {
++				reg = <0x2c 0x4>;
++			};
++
+ 			cpu_speed_grade: cpu-speed-grade@0 {
+ 				reg = <0x0 2>;
+ 			};
+@@ -1479,6 +1483,11 @@ tcon_tv1_out: port@1 {
+ 					#size-cells = <0>;
+ 					reg = <1>;
+ 
++					tcon_tv1_out_tve: endpoint@0 {
++						reg = <0>;
++						remote-endpoint = <&tve_in_tcon_tv1>;
++					};
++
+ 					tcon_tv1_out_tcon_top: endpoint@1 {
+ 						reg = <1>;
+ 						remote-endpoint = <&tcon_top_hdmi_in_tcon_tv1>;
+@@ -1487,6 +1496,26 @@ tcon_tv1_out_tcon_top: endpoint@1 {
+ 			};
+ 		};
+ 
++		tve: tv-encoder@6524000 {
++			compatible = "allwinner,sun50i-h616-tv-encoder";
++			reg = <0x06524000 0x400>, <0x06520000 0x100>;
++			reg-names = "tve", "top";
++			clocks = <&ccu CLK_BUS_TVE0>, <&ccu CLK_TVE0>,
++				 <&ccu CLK_BUS_TVE_TOP>;
++			clock-names = "bus", "mod", "top";
++			resets = <&ccu RST_BUS_TVE0>, <&ccu RST_BUS_TVE_TOP>;
++			reset-names = "bus", "top";
++			nvmem-cells = <&tve_calibration>;
++			nvmem-cell-names = "calibration";
++			status = "disabled";
++
++			port {
++				tve_in_tcon_tv1: endpoint {
++					remote-endpoint = <&tcon_tv1_out_tve>;
++				};
++			};
++		};
++
+ 		rtc: rtc@7000000 {
+ 			compatible = "allwinner,sun50i-h616-rtc";
+ 			reg = <0x07000000 0x400>;
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts b/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts
+index 332669641..f80f096e9 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts
+@@ -251,6 +251,16 @@ &tcon_tv0 {
+ 	status = "okay";
+ };
+ 
++&tcon_tv1 {
++	status = "okay";
++};
++
++/* Composite video on the 4-pole AV jack */
++&tve {
++	vcc-tv-supply = <&reg_aldo1>;
++	status = "okay";
++};
++
+ &uart0 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&uart0_ph_pins>;
+-- 
+2.53.0
+

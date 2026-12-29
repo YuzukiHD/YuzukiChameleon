@@ -1,0 +1,40 @@
+From e159de07ada1428c9b847b2d94e2d759211c815a Mon Sep 17 00:00:00 2001
+From: YuzukiTsuru <gloomyghost@gloomyghost.com>
+Date: Mon, 28 Dec 2026 21:59:25 +0800
+Subject: [PATCH] arm64: dts: allwinner: h616: put the display mixers behind
+ the IOMMU
+
+The display engine is IOMMU master 0 but the mixers had no iommus
+property. As soon as another master (the video engine) made the driver
+enable the IOMMU, every framebuffer read of the display engine faulted,
+once per frame.
+
+Assisted-by: Claude:claude-sonnet-5-6
+Signed-off-by: YuzukiTsuru <gloomyghost@gloomyghost.com>
+---
+ arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+index d8db423a5..deb5b591f 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+@@ -193,6 +193,7 @@ mixer0: mixer@280000 {
+ 					 <&display_clocks CLK_MIXER0>;
+ 				clock-names = "bus", "mod";
+ 				resets = <&display_clocks RST_MIXER0>;
++				iommus = <&iommu 0>;
+ 				allwinner,planes = <&planes>;
+ 
+ 				ports {
+@@ -219,6 +220,7 @@ mixer1: mixer@2a0000 {
+ 					 <&display_clocks CLK_MIXER1>;
+ 				clock-names = "bus", "mod";
+ 				resets = <&display_clocks RST_MIXER1>;
++				iommus = <&iommu 0>;
+ 				allwinner,planes = <&planes>;
+ 
+ 				ports {
+-- 
+2.53.0
+

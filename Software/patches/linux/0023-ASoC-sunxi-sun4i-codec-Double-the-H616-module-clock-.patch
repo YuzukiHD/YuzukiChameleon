@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Golle <daniel@makrotopia.org>
+Date: Tue, 22 Dec 2026 09:36:20 +0000
+Subject: [PATCH 23/26] ASoC: sunxi: sun4i-codec: Double the H616 module clock
+ rate
+
+The H616 DAC needs a module clock of 49.152 MHz for the 48 kHz family
+and 45.1584 MHz for the 44.1 kHz family, twice the rates in the
+sun4i-codec rate table. It played at the right speed only because the
+CCU reported the audio PLL at half its real frequency, so a request for
+24.576 MHz landed on pll-audio-2x running at 49.152 MHz. Now that the
+CCU reports the real rates, request twice the table rate on the H616.
+
+Fixes: 9155c321a1d0 ("ASoC: sun4i-codec: support allwinner H616 codec")
+Cc: stable@vger.kernel.org
+Cc: Ryan Walklin <ryan@testtoast.com>
+Cc: Andre Przywara <andre.przywara@arm.com>
+Cc: Marcus Cooper <codekipper@gmail.com>
+Cc: Philippe Simons <simons.philippe@gmail.com>
+Cc: Krzysztof Kozlowski <krzk@kernel.org>
+Signed-off-by: Daniel Golle <daniel@makrotopia.org>
+---
+ sound/soc/sunxi/sun4i-codec.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/sound/soc/sunxi/sun4i-codec.c b/sound/soc/sunxi/sun4i-codec.c
+index 9d5bc3d7b..759343bec 100644
+--- a/sound/soc/sunxi/sun4i-codec.c
++++ b/sound/soc/sunxi/sun4i-codec.c
+@@ -333,6 +333,7 @@ struct sun4i_codec {
+ 	struct reset_control *rst;
+ 	struct gpio_desc *gpio_pa;
+ 	struct gpio_desc *gpio_hp;
++	bool double_mod_freq;
+ 
+ 	/* ADC_FIFOC register is at different offset on different SoCs */
+ 	struct regmap_field *reg_adc_fifoc;
+@@ -661,6 +662,9 @@ static int sun4i_codec_hw_params(struct snd_pcm_substream *substream,
+ 	if (!clk_freq)
+ 		return -EINVAL;
+ 
++	if (scodec->double_mod_freq)
++		clk_freq *= 2;
++
+ 	ret = clk_set_rate(scodec->clk_module, clk_freq);
+ 	if (ret)
+ 		return ret;
+@@ -2147,6 +2151,7 @@ struct sun4i_codec_quirks {
+ 	unsigned int reg_adc_rxdata;	/* RX FIFO offset for DMA config */
+ 	bool has_reset;
+ 	bool playback_only;
++	bool double_mod_freq;
+ 	u32 dma_max_burst;
+ };
+ 
+@@ -2237,6 +2242,7 @@ static const struct sun4i_codec_quirks sun50i_h616_codec_quirks = {
+ 	.reg_dac_txdata	= SUN8I_H3_CODEC_DAC_TXDATA,
+ 	.has_reset	= true,
+ 	.playback_only	= true,
++	.double_mod_freq = true,
+ 	.dma_max_burst	= SUN4I_DMA_MAX_BURST,
+ };
+ 
+@@ -2365,6 +2371,8 @@ static int sun4i_codec_probe(struct platform_device *pdev)
+ 		return dev_err_probe(&pdev->dev, PTR_ERR(scodec->reg_dac_fifoc),
+ 				     "Failed to create regmap fields\n");
+ 
++	scodec->double_mod_freq = quirks->double_mod_freq;
++
+ 	/* DMA configuration for TX FIFO */
+ 	scodec->playback_dma_data.addr = res->start + quirks->reg_dac_txdata;
+ 	scodec->playback_dma_data.maxburst = quirks->dma_max_burst;
+-- 
+2.53.0
+

@@ -1,0 +1,111 @@
+From f51c0807ee8e4a9c80bbe96c7b94c8c7113e509d Mon Sep 17 00:00:00 2001
+From: YuzukiTsuru <gloomyghost@gloomyghost.com>
+Date: Tue, 29 Dec 2026 05:34:51 +0800
+Subject: [PATCH] drm/sun4i: sun8i: support the plane blend modes
+
+Planes advertise formats with alpha but no blend mode property, which the
+core warns about, and the blender was never told about premultiplied input,
+so it treated it as coverage.
+
+Assisted-by: Claude:claude-sonnet-5-6
+Signed-off-by: YuzukiTsuru <gloomyghost@gloomyghost.com>
+---
+ drivers/gpu/drm/sun4i/sun8i_mixer.c    | 20 ++++++++++++++++++--
+ drivers/gpu/drm/sun4i/sun8i_ui_layer.c |  8 ++++++++
+ drivers/gpu/drm/sun4i/sun8i_vi_layer.c |  8 ++++++++
+ 3 files changed, 34 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/sun4i/sun8i_mixer.c b/drivers/gpu/drm/sun4i/sun8i_mixer.c
+index 628dc5d51..3f41ba582 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_mixer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_mixer.c
+@@ -19,6 +19,7 @@
+ 
+ #include <drm/drm_atomic.h>
+ #include <drm/drm_atomic_helper.h>
++#include <drm/drm_blend.h>
+ #include <drm/drm_crtc.h>
+ #include <drm/drm_framebuffer.h>
+ #include <drm/drm_gem_dma_helper.h>
+@@ -280,7 +281,8 @@ static void sun8i_mixer_commit(struct sunxi_engine *engine,
+ 	u32 bld_base = sun8i_blender_base(mixer);
+ 	struct drm_plane_state *plane_state;
+ 	struct drm_plane *plane;
+-	u32 route = 0, pipe_en = 0;
++	bool yuv = sun8i_crtc_state_is_yuv(crtc->state);
++	u32 route = 0, pipe_en = 0, premul = 0;
+ 
+ 	DRM_DEBUG_DRIVER("Committing changes\n");
+ 
+@@ -314,6 +316,18 @@ static void sun8i_mixer_commit(struct sunxi_engine *engine,
+ 		route |= layer->index << SUN8I_MIXER_BLEND_ROUTE_PIPE_SHIFT(zpos);
+ 		pipe_en |= SUN8I_MIXER_BLEND_PIPE_CTL_EN(zpos);
+ 
++		/*
++		 * A premultiplied pipe takes the colour as it is, which is only
++		 * right while nothing scales its alpha afterwards. The plane
++		 * alpha does, and so does the offset added when converting to
++		 * YCbCr. Treat those as coverage: opaque and fully transparent
++		 * pixels stay exact, translucent ones come out a bit darker.
++		 */
++		if (plane_state->pixel_blend_mode == DRM_MODE_BLEND_PREMULTI &&
++		    plane_state->fb->format->has_alpha &&
++		    plane_state->alpha == DRM_BLEND_ALPHA_OPAQUE && !yuv)
++			premul |= BIT(zpos);
++
+ 		regmap_write(engine->regs,
+ 			     SUN8I_MIXER_BLEND_ATTR_COORD(bld_base, zpos),
+ 			     SUN8I_MIXER_COORD(x, y));
+@@ -326,8 +340,10 @@ static void sun8i_mixer_commit(struct sunxi_engine *engine,
+ 	regmap_write(engine->regs, SUN8I_MIXER_BLEND_PIPE_CTL(bld_base),
+ 		     pipe_en | SUN8I_MIXER_BLEND_PIPE_CTL_FC_EN(0));
+ 
++	regmap_write(engine->regs, SUN8I_MIXER_BLEND_PREMULTIPLY(bld_base),
++		     premul);
++
+ 	if (mixer->cfg->de_type == SUN8I_MIXER_DE33) {
+-		bool yuv = sun8i_crtc_state_is_yuv(crtc->state);
+ 		u32 black = yuv ? SUN50I_MIXER_BLEND_COLOR_BLACK_YUV :
+ 				  SUN8I_MIXER_BLEND_COLOR_BLACK;
+ 
+diff --git a/drivers/gpu/drm/sun4i/sun8i_ui_layer.c b/drivers/gpu/drm/sun4i/sun8i_ui_layer.c
+index 786a45edc..093b9557d 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_ui_layer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_ui_layer.c
+@@ -305,6 +305,14 @@ struct sun8i_layer *sun8i_ui_layer_init_one(struct drm_device *drm,
+ 		return ERR_PTR(ret);
+ 	}
+ 
++	ret = drm_plane_create_blend_mode_property(&layer->plane,
++						   BIT(DRM_MODE_BLEND_PREMULTI) |
++						   BIT(DRM_MODE_BLEND_COVERAGE));
++	if (ret) {
++		dev_err(drm->dev, "Couldn't add blend mode property\n");
++		return ERR_PTR(ret);
++	}
++
+ 	ret = drm_plane_create_zpos_property(&layer->plane, index,
+ 					     0, plane_cnt - 1);
+ 	if (ret) {
+diff --git a/drivers/gpu/drm/sun4i/sun8i_vi_layer.c b/drivers/gpu/drm/sun4i/sun8i_vi_layer.c
+index 6c6460f4f..96ea16b37 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_vi_layer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_vi_layer.c
+@@ -493,6 +493,14 @@ struct sun8i_layer *sun8i_vi_layer_init_one(struct drm_device *drm,
+ 		}
+ 	}
+ 
++	ret = drm_plane_create_blend_mode_property(&layer->plane,
++						   BIT(DRM_MODE_BLEND_PREMULTI) |
++						   BIT(DRM_MODE_BLEND_COVERAGE));
++	if (ret) {
++		dev_err(drm->dev, "Couldn't add blend mode property\n");
++		return ERR_PTR(ret);
++	}
++
+ 	ret = drm_plane_create_zpos_property(&layer->plane, index,
+ 					     0, plane_cnt - 1);
+ 	if (ret) {
+-- 
+2.53.0
+

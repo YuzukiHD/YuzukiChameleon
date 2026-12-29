@@ -1,0 +1,11 @@
+#!/bin/sh
+# Grow the root partition to fill the card and create SSH host keys.
+set -eu
+part=$(findmnt -no SOURCE /)
+disk=/dev/$(lsblk -no PKNAME "$part")
+num=$(cat "/sys/class/block/$(basename "$part")/partition")
+growpart "$disk" "$num" || true    # fails harmlessly if already full size
+resize2fs "$part"
+ssh-keygen -A
+mkdir -p /var/lib/chameleon
+touch /var/lib/chameleon/first-boot-done

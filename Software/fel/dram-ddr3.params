@@ -1,0 +1,40 @@
+# DRAM parameters for the Yuzuki Chameleon (single x16 DDR3), applied to
+# SyterKit's soc/sun50iw9 init_dram eFEX image with tools/efex-param.py.
+# clk/dx_odt/dx_dri/ca_dri/tpr6/10/11/12 and MR0-2 come from mainline U-Boot
+# (yuzukihd-chameleon_defconfig, dram_sun50i_h616.c, h616_ddr3_1333.c).
+# odt_en, para1 and tpr13 have no mainline equivalent.
+dram.para[0]=648
+dram.para[1]=3
+dram.para[2]=0x03030303
+dram.para[3]=0x0e0e0e0e
+dram.para[4]=0x1c12
+dram.para[5]=0x1
+dram.para[6]=0x30fa
+dram.para[7]=0
+dram.para[8]=0x1f14
+dram.para[9]=0x4
+dram.para[10]=0x20
+dram.para[11]=0
+dram.para[12]=0
+dram.para[13]=0
+dram.para[14]=0
+dram.para[15]=0
+dram.para[16]=0
+dram.para[17]=0
+dram.para[18]=0
+dram.para[19]=0
+dram.para[20]=0
+dram.para[21]=0
+dram.para[22]=0
+dram.para[23]=0
+dram.para[24]=0
+dram.para[25]=0
+dram.para[26]=0x33808080
+dram.para[27]=0x002f0006
+dram.para[28]=0xddddcccc
+dram.para[29]=0xeddc7564
+dram.para[30]=0x34
+dram.para[31]=0
+dram.para_count=32
+# AXP313A DCDC3 (VDD-DRAM) in mV, as in the mainline board DT
+rail.0.0=1500

@@ -1,0 +1,11 @@
+[Unit]
+Description=Yuzuki Chameleon first boot setup
+ConditionPathExists=!/var/lib/chameleon/first-boot-done
+Before=ssh.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/chameleon-first-boot
+
+[Install]
+WantedBy=multi-user.target

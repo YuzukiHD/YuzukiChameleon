@@ -1,0 +1,25 @@
+#!/bin/sh
+# Write /boot/extlinux/extlinux.conf for the newest installed kernel.
+set -eu
+. /etc/default/chameleon-boot
+
+ver=$(ls /boot/vmlinuz-* 2>/dev/null | sed 's|^/boot/vmlinuz-||' | sort -V | tail -n1)
+[ -n "$ver" ] || { echo "no kernel in /boot" >&2; exit 0; }
+dtb=allwinner/sun50i-h618-yuzukihd-chameleon.dtb
+# Copy the device tree into /boot so each kernel has a matching one.
+mkdir -p /boot/dtbs /boot/extlinux
+cp "/usr/lib/linux-image-$ver/$dtb" "/boot/dtbs/$ver.dtb"
+
+{
+	echo "default chameleon"
+	echo "timeout 30"
+	echo "label chameleon"
+	echo "  linux /boot/vmlinuz-$ver"
+	[ ! -e "/boot/initrd.img-$ver" ] || echo "  initrd /boot/initrd.img-$ver"
+	echo "  fdt /boot/dtbs/$ver.dtb"
+	list=
+	for o in $OVERLAYS; do list="$list /boot/overlays/$o.dtbo"; done
+	[ -z "$list" ] || echo "  fdtoverlays$list"
+	echo "  append $CMDLINE"
+} > /boot/extlinux/extlinux.conf.new
+mv /boot/extlinux/extlinux.conf.new /boot/extlinux/extlinux.conf

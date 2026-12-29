@@ -1,0 +1,100 @@
+From 0ae18da11eaf0ba47e66c8887300b93d32ed2cb1 Mon Sep 17 00:00:00 2001
+From: YuzukiTsuru <gloomyghost@gloomyghost.com>
+Date: Tue, 29 Dec 2026 05:23:58 +0800
+Subject: [PATCH] drm/sun4i: tcon: clock a TCON TV from the TV encoder when it
+ drives one
+
+Assisted-by: Claude:claude-sonnet-5-6
+Signed-off-by: YuzukiTsuru <gloomyghost@gloomyghost.com>
+---
+ drivers/gpu/drm/sun4i/sun4i_tcon.c     |  9 ++++++++
+ drivers/gpu/drm/sun4i/sun8i_tcon_top.c | 32 ++++++++++++++++++++++++++
+ drivers/gpu/drm/sun4i/sun8i_tcon_top.h |  2 ++
+ 3 files changed, 43 insertions(+)
+
+diff --git a/drivers/gpu/drm/sun4i/sun4i_tcon.c b/drivers/gpu/drm/sun4i/sun4i_tcon.c
+index 3596537c5..5a1255a20 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_tcon.c
++++ b/drivers/gpu/drm/sun4i/sun4i_tcon.c
+@@ -1475,6 +1475,15 @@ static int sun8i_r40_tcon_tv_set_mux(struct sun4i_tcon *tcon,
+ 			goto out_put_device;
+ 	}
+ 
++	/* id is only a TCON TV index for TCONs behind the TCON TOP */
++	if (IS_ENABLED(CONFIG_DRM_SUN8I_TCON_TOP) && id >= 2) {
++		ret = sun8i_tcon_top_set_tve_src(&pdev->dev, id,
++						 encoder->encoder_type ==
++						 DRM_MODE_ENCODER_TVDAC);
++		if (ret)
++			goto out_put_device;
++	}
++
+ 	if (IS_ENABLED(CONFIG_DRM_SUN8I_TCON_TOP)) {
+ 		ret = sun8i_tcon_top_de_config(&pdev->dev, tcon->id, id);
+ 		if (ret)
+diff --git a/drivers/gpu/drm/sun4i/sun8i_tcon_top.c b/drivers/gpu/drm/sun4i/sun8i_tcon_top.c
+index c7d03c37f..e408d0ac8 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_tcon_top.c
++++ b/drivers/gpu/drm/sun4i/sun8i_tcon_top.c
+@@ -98,6 +98,38 @@ int sun8i_tcon_top_set_hdmi_src(struct device *dev, int tcon)
+ }
+ EXPORT_SYMBOL(sun8i_tcon_top_set_hdmi_src);
+ 
++/* Clock a TCON TV from the TV encoder instead of from the CCU. */
++int sun8i_tcon_top_set_tve_src(struct device *dev, int tcon, bool tve)
++{
++	struct sun8i_tcon_top *tcon_top = dev_get_drvdata(dev);
++	unsigned long flags;
++	u32 val;
++
++	if (!sun8i_tcon_top_node_is_tcon_top(dev->of_node)) {
++		dev_err(dev, "Device is not TCON TOP!\n");
++		return -EINVAL;
++	}
++
++	if (tcon < 2 || tcon > 3) {
++		dev_err(dev, "TCON index must be 2 or 3!\n");
++		return -EINVAL;
++	}
++
++	spin_lock_irqsave(&tcon_top->reg_lock, flags);
++
++	val = readl(tcon_top->regs + TCON_TOP_TCON_TV_SETUP_REG);
++	if (tve)
++		val |= TCON_TOP_TCON_TV_SRC_TVE(tcon);
++	else
++		val &= ~TCON_TOP_TCON_TV_SRC_TVE(tcon);
++	writel(val, tcon_top->regs + TCON_TOP_TCON_TV_SETUP_REG);
++
++	spin_unlock_irqrestore(&tcon_top->reg_lock, flags);
++
++	return 0;
++}
++EXPORT_SYMBOL(sun8i_tcon_top_set_tve_src);
++
+ int sun8i_tcon_top_de_config(struct device *dev, int mixer, int tcon)
+ {
+ 	struct sun8i_tcon_top *tcon_top = dev_get_drvdata(dev);
+diff --git a/drivers/gpu/drm/sun4i/sun8i_tcon_top.h b/drivers/gpu/drm/sun4i/sun8i_tcon_top.h
+index e775737e6..c37732d67 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_tcon_top.h
++++ b/drivers/gpu/drm/sun4i/sun8i_tcon_top.h
+@@ -11,6 +11,7 @@
+ 
+ #define TCON_TOP_TCON_TV_SETUP_REG	0x00
+ 
++#define TCON_TOP_TCON_TV_SRC_TVE(tcon)		((tcon) == 2 ? BIT(0) : BIT(4))
+ #define TCON_TOP_PORT_SEL_REG		0x1C
+ #define TCON_TOP_PORT_DE0_MSK			GENMASK(1, 0)
+ #define TCON_TOP_PORT_DE1_MSK			GENMASK(5, 4)
+@@ -45,6 +46,7 @@ struct sun8i_tcon_top {
+ 
+ extern const struct of_device_id sun8i_tcon_top_of_table[];
+ 
++int sun8i_tcon_top_set_tve_src(struct device *dev, int tcon, bool tve);
+ int sun8i_tcon_top_set_hdmi_src(struct device *dev, int tcon);
+ int sun8i_tcon_top_de_config(struct device *dev, int mixer, int tcon);
+ 
+-- 
+2.53.0
+

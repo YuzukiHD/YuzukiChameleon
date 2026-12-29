@@ -1,0 +1,159 @@
+From abb72d4cfae920ef72fcdec83c05a5835f2055cf Mon Sep 17 00:00:00 2001
+From: YuzukiTsuru <gloomyghost@gloomyghost.com>
+Date: Sun, 27 Dec 2026 22:58:23 +0800
+Subject: [PATCH] arm64: dts: allwinner: chameleon: enable Ethernet and GPU
+
+Describe EMAC1 and the RMII and I2C3 pins in the H616 SoC file, plus a SID
+cell holding the EPHY configuration word.
+
+On the Yuzuki Chameleon enable the Mali GPU and the 100M Ethernet port. The
+PHY is a co-packaged AC300 die controlled over MDIO; the SID of the board
+tested reports the AC300 variant.
+
+Assisted-by: Claude:claude-sonnet-5-6
+Signed-off-by: YuzukiTsuru <gloomyghost@gloomyghost.com>
+---
+ .../arm64/boot/dts/allwinner/sun50i-h616.dtsi | 41 +++++++++++++++++++
+ .../sun50i-h618-yuzukihd-chameleon.dts        | 39 ++++++++++++++++++
+ 2 files changed, 80 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+index cb0242c06..d8db423a5 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+@@ -344,6 +344,10 @@ sid: efuse@3006000 {
+ 			#address-cells = <1>;
+ 			#size-cells = <1>;
+ 
++			ephy_config: ethernet-phy-configuration@2c {
++				reg = <0x2c 2>;
++			};
++
+ 			ths_calibration: thermal-sensor-calibration@14 {
+ 				reg = <0x14 0x8>;
+ 			};
+@@ -423,6 +427,21 @@ i2c0_pins: i2c0-pins {
+ 				function = "i2c0";
+ 			};
+ 
++			/omit-if-no-ref/
++			i2c3_pa_pins: i2c3-pa-pins {
++				pins = "PA10", "PA11";
++				function = "i2c3";
++				bias-pull-up;
++			};
++
++			/omit-if-no-ref/
++			rmii_emac1_pins: rmii-emac1-pins {
++				pins = "PA0", "PA1", "PA2", "PA3", "PA4",
++				       "PA5", "PA6", "PA7", "PA8", "PA9";
++				function = "emac1";
++				drive-strength = <40>;
++			};
++
+ 			i2c3_ph_pins: i2c3-ph-pins {
+ 				pins = "PH4", "PH5";
+ 				function = "i2c3";
+@@ -888,6 +907,28 @@ mdio0: mdio {
+ 			};
+ 		};
+ 
++		emac1: ethernet@5030000 {
++			compatible = "allwinner,sun50i-h616-emac1";
++			reg = <0x05030000 0x10000>;
++			interrupts = <GIC_SPI 15 IRQ_TYPE_LEVEL_HIGH>;
++			interrupt-names = "macirq";
++			clocks = <&ccu CLK_BUS_EMAC1>;
++			clock-names = "stmmaceth";
++			resets = <&ccu RST_BUS_EMAC1>;
++			reset-names = "stmmaceth";
++			syscon = <&syscon>;
++			pinctrl-names = "default";
++			pinctrl-0 = <&rmii_emac1_pins>;
++			phy-mode = "rmii";
++			status = "disabled";
++
++			mdio1: mdio {
++				compatible = "snps,dwmac-mdio";
++				#address-cells = <1>;
++				#size-cells = <0>;
++			};
++		};
++
+ 		gpadc: adc@5070000 {
+ 			compatible = "allwinner,sun50i-h616-gpadc",
+ 				     "allwinner,sun20i-d1-gpadc";
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts b/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts
+index a946ebbcc..bf5339871 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts
+@@ -16,6 +16,7 @@ / {
+ 	compatible = "yuzukihd,chameleon", "allwinner,sun50i-h618";
+ 
+ 	aliases {
++		ethernet0 = &emac1;
+ 		ethernet1 = &sdio_wifi;
+ 		serial0 = &uart0;
+ 	};
+@@ -83,6 +84,20 @@ &ehci3 {
+ 	status = "okay";
+ };
+ 
++/*
++ * 100M Ethernet: the PHY is an AC300 die inside the SoC package. It is
++ * controlled over MDIO and clocked by PWM5.
++ */
++&emac1 {
++	phy-handle = <&ephy>;
++	status = "okay";
++};
++
++&gpu {
++	mali-supply = <&reg_dcdc1>;
++	status = "okay";
++};
++
+ &hdmi {
+ 	hvcc-supply = <&reg_aldo1>;
+ 	status = "okay";
+@@ -94,6 +109,24 @@ hdmi_out_con: endpoint {
+ 	};
+ };
+ 
++&mdio1 {
++	ethernet-phy-package@0 {
++		compatible = "x-powers,ac300-ephy-package";
++		reg = <0>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++		clocks = <&pwm 5>;
++		vcc-supply = <&reg_dldo1>;
++		nvmem-cells = <&ephy_config>;
++		nvmem-cell-names = "configuration";
++
++		ephy: ethernet-phy@0 {
++			compatible = "ethernet-phy-id0044.1400";
++			reg = <0>;
++		};
++	};
++};
++
+ &mmc0 {
+ 	bus-width = <4>;
+ 	cd-gpios = <&pio 5 6 GPIO_ACTIVE_LOW>;	/* PF6 */
+@@ -152,6 +185,12 @@ &pio {
+ 	vcc-pi-supply = <&reg_dldo1>;
+ };
+ 
++&pwm {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm5_pin>;
++	status = "okay";
++};
++
+ &r_i2c {
+ 	status = "okay";
+ 
+-- 
+2.53.0
+

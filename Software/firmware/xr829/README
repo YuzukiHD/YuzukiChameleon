@@ -1,0 +1,2 @@
+sdd_xr829.bin: vendor sdd_xr829_40M.bin, the XR829 on this board has a 40 MHz crystal (X1).
+fw_xr829_bt.bin: vendor fw_xr829_bt_40M.bin, for the same reason.

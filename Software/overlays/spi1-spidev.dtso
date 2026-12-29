@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+// spi1 on PH5, PH6, PH7, PH8 (40-pin header)
+/dts-v1/;
+/plugin/;
+
+&pio {
+	chameleon_spi1_spidev_pins: chameleon-spi1-spidev-pins {
+		pins = "PH5", "PH6", "PH7", "PH8";
+		function = "spi1";
+	};
+};
+
+&spi1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&chameleon_spi1_spidev_pins>;
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	spidev@0 {
+		compatible = "rohm,dh2228fv";   /* generic spidev */
+		reg = <0>;
+		spi-max-frequency = <1000000>;
+	};
+};

@@ -1,0 +1,13 @@
+[Unit]
+Description=XR829 Bluetooth firmware download and HCI attach
+ConditionPathExists=/dev/ttyS1
+
+[Service]
+ExecStartPre=-/usr/sbin/modprobe hci_uart
+ExecStart=/usr/sbin/xr829-btattach
+StateDirectory=xr829-bt
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

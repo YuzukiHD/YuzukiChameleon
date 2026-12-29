@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+// i2c0 on PI5, PI6 (40-pin header)
+/dts-v1/;
+/plugin/;
+
+&pio {
+	chameleon_i2c0_pins: chameleon-i2c0-pins {
+		pins = "PI5", "PI6";
+		function = "i2c0";
+	};
+};
+
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&chameleon_i2c0_pins>;
+	status = "okay";
+};

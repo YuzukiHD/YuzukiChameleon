@@ -1,0 +1,239 @@
+From 0df309ed45d86b3f5132d07a01c0e11594a6975d Mon Sep 17 00:00:00 2001
+From: YuzukiTsuru <gloomyghost@gloomyghost.com>
+Date: Tue, 29 Dec 2026 05:22:03 +0800
+Subject: [PATCH] drm/sun4i: de33: blend in YCbCr for TV encoder outputs
+
+Assisted-by: Claude:claude-sonnet-5-6
+Signed-off-by: YuzukiTsuru <gloomyghost@gloomyghost.com>
+---
+ drivers/gpu/drm/sun4i/sun8i_csc.c      | 37 +++++++++++++++++++++-----
+ drivers/gpu/drm/sun4i/sun8i_csc.h      |  2 +-
+ drivers/gpu/drm/sun4i/sun8i_mixer.c    | 34 +++++++++++++++++++++++
+ drivers/gpu/drm/sun4i/sun8i_mixer.h    |  6 +++++
+ drivers/gpu/drm/sun4i/sun8i_ui_layer.c |  6 +++++
+ drivers/gpu/drm/sun4i/sun8i_vi_layer.c |  5 +++-
+ 6 files changed, 82 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/gpu/drm/sun4i/sun8i_csc.c b/drivers/gpu/drm/sun4i/sun8i_csc.c
+index 70fc9b017..d3405811b 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_csc.c
++++ b/drivers/gpu/drm/sun4i/sun8i_csc.c
+@@ -15,6 +15,9 @@ enum sun8i_csc_mode {
+ 	SUN8I_CSC_MODE_OFF,
+ 	SUN8I_CSC_MODE_YUV2RGB,
+ 	SUN8I_CSC_MODE_YVU2RGB,
++	/* for outputs blending in YCbCr, DE33 only */
++	SUN8I_CSC_MODE_RGB2YUV,
++	SUN8I_CSC_MODE_YVU2YUV,
+ };
+ 
+ static const u32 ccsc_base[][2] = {
+@@ -205,6 +208,20 @@ static void sun8i_de3_ccsc_setup(struct regmap *map, int layer,
+ 			   mask, val);
+ }
+ 
++/* full range RGB to limited range BT.601 YCbCr, laid out as above */
++static const u32 rgb2yuv_de3[12] = {
++	0x0000837A, 0x0001021D, 0x00003221, 0x00000040,
++	0xFFFFB41C, 0xFFFF6B03, 0x0000E0E1, 0x00000200,
++	0x0000E0E1, 0xFFFF43B1, 0xFFFFDB6E, 0x00000200,
++};
++
++/* pass through, used with swapped columns to turn YVU into YUV */
++static const u32 identity_de3[12] = {
++	0x00020000, 0x00000000, 0x00000000, 0x00000000,
++	0x00000000, 0x00020000, 0x00000000, 0x00000000,
++	0x00000000, 0x00000000, 0x00020000, 0x00000000,
++};
++
+ /* extract constant from high word and invert sign if necessary */
+ static u32 sun8i_de33_ccsc_get_constant(u32 value)
+ {
+@@ -244,12 +261,18 @@ static void sun8i_de33_ccsc_setup(struct regmap *map, int layer,
+ 		val = 0;
+ 		break;
+ 	case SUN8I_CSC_MODE_YUV2RGB:
++	case SUN8I_CSC_MODE_RGB2YUV:
+ 		val = SUN8I_CSC_CTRL_EN;
++		if (mode == SUN8I_CSC_MODE_RGB2YUV)
++			table = rgb2yuv_de3;
+ 		sun8i_de33_convert_table(table, csc);
+ 		regmap_bulk_write(map, SUN50I_CSC_COEFF(base, 0), csc, 15);
+ 		break;
+ 	case SUN8I_CSC_MODE_YVU2RGB:
++	case SUN8I_CSC_MODE_YVU2YUV:
+ 		val = SUN8I_CSC_CTRL_EN;
++		if (mode == SUN8I_CSC_MODE_YVU2YUV)
++			table = identity_de3;
+ 		sun8i_de33_convert_table(table, csc);
+ 		for (i = 0; i < 15; i++) {
+ 			addr = SUN50I_CSC_COEFF(base, i);
+@@ -271,7 +294,7 @@ static void sun8i_de33_ccsc_setup(struct regmap *map, int layer,
+ 	regmap_write(map, SUN8I_CSC_CTRL(base), val);
+ }
+ 
+-static u32 sun8i_csc_get_mode(struct drm_plane_state *state)
++static u32 sun8i_csc_get_mode(struct drm_plane_state *state, bool yuv_output)
+ {
+ 	const struct drm_format_info *format;
+ 
+@@ -280,23 +303,25 @@ static u32 sun8i_csc_get_mode(struct drm_plane_state *state)
+ 
+ 	format = state->fb->format;
+ 	if (!format->is_yuv)
+-		return SUN8I_CSC_MODE_OFF;
++		return yuv_output ? SUN8I_CSC_MODE_RGB2YUV : SUN8I_CSC_MODE_OFF;
+ 
+ 	switch (format->format) {
+ 	case DRM_FORMAT_YVU411:
+ 	case DRM_FORMAT_YVU420:
+ 	case DRM_FORMAT_YVU422:
+ 	case DRM_FORMAT_YVU444:
+-		return SUN8I_CSC_MODE_YVU2RGB;
++		return yuv_output ? SUN8I_CSC_MODE_YVU2YUV :
++				    SUN8I_CSC_MODE_YVU2RGB;
+ 	default:
+-		return SUN8I_CSC_MODE_YUV2RGB;
++		return yuv_output ? SUN8I_CSC_MODE_OFF :
++				    SUN8I_CSC_MODE_YUV2RGB;
+ 	}
+ }
+ 
+ void sun8i_csc_config(struct sun8i_layer *layer,
+-		      struct drm_plane_state *state)
++		      struct drm_plane_state *state, bool yuv_output)
+ {
+-	u32 mode = sun8i_csc_get_mode(state);
++	u32 mode = sun8i_csc_get_mode(state, yuv_output);
+ 	u32 base;
+ 
+ 	if (layer->cfg->de_type == SUN8I_MIXER_DE3) {
+diff --git a/drivers/gpu/drm/sun4i/sun8i_csc.h b/drivers/gpu/drm/sun4i/sun8i_csc.h
+index d2ba5f861..7d7a01de7 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_csc.h
++++ b/drivers/gpu/drm/sun4i/sun8i_csc.h
+@@ -29,6 +29,6 @@ struct sun8i_layer;
+ #define SUN8I_CSC_CTRL_EN		BIT(0)
+ 
+ void sun8i_csc_config(struct sun8i_layer *layer,
+-		      struct drm_plane_state *state);
++		      struct drm_plane_state *state, bool yuv_output);
+ 
+ #endif
+diff --git a/drivers/gpu/drm/sun4i/sun8i_mixer.c b/drivers/gpu/drm/sun4i/sun8i_mixer.c
+index 4677180ec..628dc5d51 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_mixer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_mixer.c
+@@ -253,6 +253,25 @@ int sun8i_mixer_drm_format_to_hw(u32 format, u32 *hw_format)
+ 	return -EINVAL;
+ }
+ 
++/*
++ * The TV encoder takes YCbCr. DE33 has no colour space converter behind the
++ * blender, so for such outputs the whole blending is done in YCbCr: every
++ * channel converts to it and the blender is told so.
++ */
++bool sun8i_crtc_state_is_yuv(const struct drm_crtc_state *state)
++{
++	struct drm_encoder *encoder;
++
++	if (!state)
++		return false;
++
++	drm_for_each_encoder_mask(encoder, state->crtc->dev, state->encoder_mask)
++		if (encoder->encoder_type == DRM_MODE_ENCODER_TVDAC)
++			return true;
++
++	return false;
++}
++
+ static void sun8i_mixer_commit(struct sunxi_engine *engine,
+ 			       struct drm_crtc *crtc,
+ 			       struct drm_atomic_commit *state)
+@@ -307,6 +326,21 @@ static void sun8i_mixer_commit(struct sunxi_engine *engine,
+ 	regmap_write(engine->regs, SUN8I_MIXER_BLEND_PIPE_CTL(bld_base),
+ 		     pipe_en | SUN8I_MIXER_BLEND_PIPE_CTL_FC_EN(0));
+ 
++	if (mixer->cfg->de_type == SUN8I_MIXER_DE33) {
++		bool yuv = sun8i_crtc_state_is_yuv(crtc->state);
++		u32 black = yuv ? SUN50I_MIXER_BLEND_COLOR_BLACK_YUV :
++				  SUN8I_MIXER_BLEND_COLOR_BLACK;
++
++		regmap_write(engine->regs,
++			     SUN8I_MIXER_BLEND_BKCOLOR(bld_base), black);
++		regmap_write(engine->regs,
++			     SUN8I_MIXER_BLEND_ATTR_FCOLOR(bld_base, 0), black);
++		regmap_update_bits(engine->regs,
++				   SUN8I_MIXER_BLEND_OUTCTL(bld_base),
++				   SUN50I_MIXER_BLEND_OUTCTL_FMT_MSK,
++				   yuv ? SUN50I_MIXER_BLEND_OUTCTL_FMT_YUV : 0);
++	}
++
+ 	if (mixer->cfg->de_type != SUN8I_MIXER_DE33)
+ 		regmap_write(engine->regs, SUN8I_MIXER_GLOBAL_DBUFF,
+ 			     SUN8I_MIXER_GLOBAL_DBUFF_ENABLE);
+diff --git a/drivers/gpu/drm/sun4i/sun8i_mixer.h b/drivers/gpu/drm/sun4i/sun8i_mixer.h
+index 9552c0bd9..698d72987 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_mixer.h
++++ b/drivers/gpu/drm/sun4i/sun8i_mixer.h
+@@ -73,6 +73,10 @@
+ #define SUN8I_MIXER_BLEND_ROUTE_PIPE_SHIFT(n)	((n) << 2)
+ 
+ #define SUN8I_MIXER_BLEND_OUTCTL_INTERLACED	BIT(1)
++#define SUN50I_MIXER_BLEND_OUTCTL_FMT_MSK	GENMASK(9, 8)
++#define SUN50I_MIXER_BLEND_OUTCTL_FMT_YUV	BIT(8)
++/* limited range black: Y = 16, Cb = Cr = 128 */
++#define SUN50I_MIXER_BLEND_COLOR_BLACK_YUV	0xff108080
+ 
+ #define SUN50I_MIXER_BLEND_CSC_CTL_EN(ch)	BIT(ch)
+ #define SUN50I_MIXER_BLEND_CSC_CONST_VAL(d, c)	(((d) << 16) | ((c) & 0xffff))
+@@ -262,4 +266,6 @@ sun8i_channel_base(struct sun8i_layer *layer)
+ }
+ 
+ int sun8i_mixer_drm_format_to_hw(u32 format, u32 *hw_format);
++bool sun8i_crtc_state_is_yuv(const struct drm_crtc_state *state);
++
+ #endif /* _SUN8I_MIXER_H_ */
+diff --git a/drivers/gpu/drm/sun4i/sun8i_ui_layer.c b/drivers/gpu/drm/sun4i/sun8i_ui_layer.c
+index f9c7f28f9..786a45edc 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_ui_layer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_ui_layer.c
+@@ -21,6 +21,7 @@
+ #include <drm/drm_print.h>
+ #include <drm/drm_probe_helper.h>
+ 
++#include "sun8i_csc.h"
+ #include "sun8i_mixer.h"
+ #include "sun8i_ui_layer.h"
+ #include "sun8i_ui_scaler.h"
+@@ -216,6 +217,11 @@ static void sun8i_ui_layer_atomic_update(struct drm_plane *plane,
+ 
+ 	sun8i_ui_layer_update_attributes(layer, plane);
+ 	sun8i_ui_layer_update_coord(layer, plane);
++	/* UI channels only have a converter of their own on DE33 */
++	if (layer->cfg->de_type == SUN8I_MIXER_DE33)
++		sun8i_csc_config(layer, new_state,
++				 sun8i_crtc_state_is_yuv(drm_atomic_get_new_crtc_state(state,
++										       new_state->crtc)));
+ 	sun8i_ui_layer_update_buffer(layer, plane);
+ }
+ 
+diff --git a/drivers/gpu/drm/sun4i/sun8i_vi_layer.c b/drivers/gpu/drm/sun4i/sun8i_vi_layer.c
+index 4d3fc03f9..6c6460f4f 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_vi_layer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_vi_layer.c
+@@ -295,7 +295,10 @@ static void sun8i_vi_layer_atomic_update(struct drm_plane *plane,
+ 
+ 	sun8i_vi_layer_update_attributes(layer, plane);
+ 	sun8i_vi_layer_update_coord(layer, plane);
+-	sun8i_csc_config(layer, new_state);
++	sun8i_csc_config(layer, new_state,
++			 layer->cfg->de_type == SUN8I_MIXER_DE33 &&
++			 sun8i_crtc_state_is_yuv(drm_atomic_get_new_crtc_state(state,
++									       new_state->crtc)));
+ 	sun8i_vi_layer_update_buffer(layer, plane);
+ }
+ 
+-- 
+2.53.0
+
