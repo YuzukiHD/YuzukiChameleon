@@ -15,6 +15,7 @@
 #include <linux/gpio.h>
 #include <linux/regulator/consumer.h>
 #include <linux/delay.h>
+#include <linux/pm_runtime.h>
 #include <linux/mmc/host.h>
 #include <linux/mmc/sdio_func.h>
 #include <linux/mmc/card.h>
@@ -140,6 +141,14 @@ static int sdio_irq_subscribe(struct sbus_priv *self,
 		}
 		/* Restore the WLAN function number */
 		self->func->num = func_num;
+		/*
+		 * The chip raises host-wake only while the card clock runs.
+		 * Without the in-band SDIO interrupt nothing else keeps the
+		 * host from suspending, which stops the clock and delays
+		 * events until the next access.
+		 */
+		if (!ret)
+			pm_runtime_forbid(self->func->card->host->parent);
 	} else {
 		sbus_printk(XRADIO_DBG_ERROR, "%s:xradio_request_gpio_irq failed(%d).\n",
 				__func__, ret);
@@ -168,6 +177,7 @@ static int sdio_irq_unsubscribe(struct sbus_priv *self)
 	sdio_release_host(self->func);
 #else
 	xradio_free_gpio_irq(&(self->func->dev), self);
+	pm_runtime_allow(self->func->card->host->parent);
 #endif /*CONFIG_XRADIO_USE_GPIO_IRQ*/
 
 	spin_lock_irqsave(&self->lock, flags);
