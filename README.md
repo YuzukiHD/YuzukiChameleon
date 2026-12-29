@@ -46,6 +46,8 @@ make rootfs         # Debian root filesystem
 make image          # out/chameleon-trixie-<date>.img
 ```
 
+For a server image without the desktop, add `VARIANT=server` to `make rootfs` and `make image`.
+
 Write the image to an SD card, replacing `/dev/sdX` with your card (picking the wrong device destroys that disk):
 
 ```bash

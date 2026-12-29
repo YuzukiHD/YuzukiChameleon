@@ -5,10 +5,13 @@
 #   make kernel         Linux .deb packages
 #   make rootfs         Debian root filesystem (no root needed)
 #   make image          out/chameleon-*.img
+#
+# VARIANT=server builds rootfs and image without the desktop.
 
 CROSS_COMPILE ?= aarch64-linux-gnu-
 JOBS ?= $(shell nproc)
-export CROSS_COMPILE JOBS
+VARIANT ?= desktop
+export CROSS_COMPILE JOBS VARIANT
 
 .PHONY: all check fetch tfa uboot boot kernel-config kernel rootfs image clean distclean
 

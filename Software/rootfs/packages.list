@@ -1,18 +1,12 @@
-# Installed into the image by scripts/build-rootfs.sh, one package per line.
+# Installed into both variants by scripts/build-rootfs.sh.
 # Base system
 systemd-sysv systemd-timesyncd initramfs-tools zstd kmod sudo locales
 openssh-server ca-certificates curl vim-tiny less fdisk e2fsprogs rsync
 cloud-guest-utils systemd-zram-generator
-# GNOME desktop
-gnome-core gdm3 network-manager network-manager-gnome firefox-esr
-# Chinese fonts and input method
-fonts-noto-cjk ibus-libpinyin
-# Graphics, audio, video
-libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers mesa-utils
-pipewire-audio alsa-utils v4l-utils
-gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
-# USB WiFi/Bluetooth dongles
-bluez wpasupplicant iw wireless-regdb
+# Network, WiFi and Bluetooth (on-board XR829 and USB dongles)
+network-manager bluez wpasupplicant iw wireless-regdb
 firmware-realtek firmware-mediatek firmware-atheros
+# Audio and video devices
+alsa-utils v4l-utils
 # 40-pin header
 i2c-tools spi-tools can-utils gpiod

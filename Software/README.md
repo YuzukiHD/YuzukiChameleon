@@ -1,6 +1,6 @@
 # Yuzuki Chameleon software build system
 
-Builds a Debian 13 (trixie) + GNOME image from upstream mainline sources. It uses no Tina SDK, Docker BSP or community firmware repository.
+Builds Debian 13 (trixie) images, with GNOME or as a server, from upstream mainline sources. It uses no Tina SDK, Docker BSP or community firmware repository.
 
 | Component | Version (commits are pinned in `config/versions.conf`) |
 | --- | --- |
@@ -22,6 +22,15 @@ make image          # out/chameleon-trixie-<date>.img
 ```
 
 Downloads, sources, intermediate files and results stay in `build/`, `dl/` and `out/` in this directory. The one exception is the temporary chroot of `make rootfs`: without root, the user namespace cannot enter your home directory, so it lives in `/var/tmp` (on disk, several GB) and is removed when the script ends. `CHAMELEON_WORKDIR` moves it elsewhere.
+
+For a server image without a desktop, pass `VARIANT=server` to both steps:
+
+```bash
+make rootfs VARIANT=server
+make image VARIANT=server   # out/chameleon-trixie-server-<date>.img
+```
+
+It boots to a text console with SSH and NetworkManager (`nmcli` for Wi-Fi). Packages for both variants are in `rootfs/packages.list`, the desktop ones in `rootfs/packages-desktop.list`.
 
 Environment variables for `make rootfs`: `CHAMELEON_USER` (default `chameleon`), `CHAMELEON_LANG` (e.g. `zh_CN.UTF-8`) and `CHAMELEON_PASSWORD`.
 

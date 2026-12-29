@@ -40,9 +40,13 @@ for g in sudo audio video render input dialout plugdev netdev; do
 done
 printf '%s:%s\n' "$CHAMELEON_USER" "$CHAMELEON_PASSWORD" | run chpasswd
 
-# gdm, NetworkManager and ssh are enabled by their own packages.
+# NetworkManager, ssh and, on the desktop, gdm are enabled by their own packages.
 run systemctl enable chameleon-first-boot.service chameleon-audio.service
-run systemctl set-default graphical.target
+if [ "$CHAMELEON_VARIANT" = server ]; then
+	run systemctl set-default multi-user.target
+else
+	run systemctl set-default graphical.target
+fi
 
 # Every board gets its own SSH host keys and machine id on first boot.
 rm -f "$R"/etc/ssh/ssh_host_*

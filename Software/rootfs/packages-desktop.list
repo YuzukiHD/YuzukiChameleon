@@ -1,0 +1,9 @@
+# Added on top of packages.list for the desktop variant.
+# GNOME desktop
+gnome-core gdm3 network-manager-gnome firefox-esr
+# Chinese fonts and input method
+fonts-noto-cjk ibus-libpinyin
+# Graphics, audio, video
+libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers mesa-utils
+pipewire-audio
+gstreamer1.0-plugins-good gstreamer1.0-plugins-bad

@@ -3,15 +3,15 @@
 . "$(dirname "$0")/common.sh"
 
 BOOT=$OUT/u-boot-sunxi-with-spl.bin
-FS=$OUT/rootfs.ext4
+FS=$OUT/rootfs$SUFFIX.ext4
 [ -e "$BOOT" ] || die "no U-Boot; run make boot"
-[ -e "$FS" ] || die "no root filesystem; run sudo make rootfs"
+[ -e "$FS" ] || die "no root filesystem; run make rootfs VARIANT=$VARIANT"
 
 START_MB=16
 # The SPL sits at 8 KiB and the rest of U-Boot after it; keep clear of p1.
 [ "$(stat -c%s "$BOOT")" -lt $(( START_MB * 1048576 - 8192 )) ] || die "U-Boot too large"
 
-IMG=$OUT/chameleon-$DEBIAN_SUITE-$(date +%Y%m%d).img
+IMG=$OUT/chameleon-$DEBIAN_SUITE$SUFFIX-$(date +%Y%m%d).img
 fs_bytes=$(stat -c%s "$FS")
 rm -f "$IMG"
 truncate -s $(( START_MB * 1048576 + fs_bytes + 1048576 )) "$IMG"

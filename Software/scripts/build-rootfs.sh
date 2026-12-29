@@ -2,6 +2,7 @@
 # Build the Debian arm64 GNOME root filesystem as out/rootfs.ext4.
 #
 #   make rootfs            (asks for the password; root is not required)
+#   make rootfs VARIANT=server    no desktop, as out/rootfs-server.ext4
 #   CHAMELEON_USER=alice  CHAMELEON_LANG=zh_CN.UTF-8   override the defaults
 #
 # Without root, mmdebstrap works in a user namespace (needs the uidmap package
@@ -48,16 +49,19 @@ cp "$OUT/u-boot-sunxi-with-spl.bin" "${debs[@]}" "${xr829[@]}" "$stage/out/"
 chmod -R a+rX "$stage"
 export CHAMELEON_STAGE=$stage
 
-pkgs=$(sed 's/#.*//' "$TOP/rootfs/packages.list" | xargs | tr ' ' ,)
+lists=("$TOP/rootfs/packages.list")
+[ "$VARIANT" = server ] || lists+=("$TOP/rootfs/packages-desktop.list")
+pkgs=$(sed 's/#.*//' "${lists[@]}" | xargs | tr ' ' ,)
+export CHAMELEON_VARIANT=$VARIANT
 sec=http://security.debian.org/debian-security
 comps="main contrib non-free-firmware"
 # Name the keyring explicitly: mmdebstrap's guess fails on an Ubuntu host.
 key=/usr/share/keyrings/debian-archive-keyring.pgp
 [ -e "$key" ] || die "$key missing; install a current debian-archive-keyring"
 opt="[signed-by=$key]"
-TAR=$TOP/build/tmp/rootfs.tar
+TAR=$TOP/build/tmp/rootfs$SUFFIX.tar
 
-msg "Bootstrapping Debian $DEBIAN_SUITE (this takes a while)"
+msg "Bootstrapping Debian $DEBIAN_SUITE, $VARIANT (this takes a while)"
 (
 	cd "$W"
 	TMPDIR=$W mmdebstrap --mode=$mode --architectures=arm64 --variant=important \
@@ -69,11 +73,11 @@ msg "Bootstrapping Debian $DEBIAN_SUITE (this takes a while)"
 		"deb $opt $sec $DEBIAN_SUITE-security $comps"
 )
 
-msg "Creating rootfs.ext4"
+msg "Creating rootfs$SUFFIX.ext4"
 # mke2fs reads the tarball directly, which keeps file ownership without root.
 size_mb=$(( $(stat -c%s "$TAR") / 1048576 * 115 / 100 + 800 ))
-rm -f "$OUT/rootfs.ext4"
-mke2fs -q -t ext4 -L chameleon-root -d "$TAR" "$OUT/rootfs.ext4" "${size_mb}M"
+rm -f "$OUT/rootfs$SUFFIX.ext4"
+mke2fs -q -t ext4 -L chameleon-root -d "$TAR" "$OUT/rootfs$SUFFIX.ext4" "${size_mb}M"
 rm -f "$TAR"
 [ -z "${SUDO_UID:-}" ] || chown -R "$SUDO_UID:$SUDO_GID" "$OUT" "$TOP/build/tmp"
-ls -lh "$OUT/rootfs.ext4"
+ls -lh "$OUT/rootfs$SUFFIX.ext4"
