@@ -5,8 +5,7 @@ Yuzuki Chameleon is a Raspberry Pi A Shaped SBC based on Allwinner H616
 License: CERN Open Hardware Licence Version 2 - Strongly Reciprocal
 
 Hackaday.io: https://hackaday.io/project/187166-yuzuki-chameleon  
-Purchase link: https://www.aliexpress.us/item/3256804825945922.html  
-Docker: `docker pull gloomyghost/yuzukichameleon`
+Purchase link: https://www.aliexpress.us/item/3256804825945922.html
 
 ## Feature
 - Based on Allwinner H616 chip, 4*Cortex A53
@@ -34,60 +33,23 @@ reduces power consumption of 20% than the last generation.
 
 ![brief](Bitmap/brief.png)
 
-## Firmware
+## Software
 
-You can find latest firmware at [RELEASE](https://github.com/YuzukiHD/YuzukiChameleon/releases)
-We provide Tina Linux, Ubuntu, Android TV firmwares
+The software for this board is built from mainline sources: TF-A, U-Boot, Linux 7.4 with patches, and Debian 13 (trixie) with GNOME. The build system is in [Software/](Software/).
 
-## Development
-
-### BSP: Docker image
-
-```
-root@root:~# docker pull gloomyghost/yuzukichameleon
-root@root:~# docker run -it gloomyghost/yuzukichameleon
-root@29a6b322d542:~# cd ~/
-root@29a6b322d542:~# source build/envsetup.sh
-root@29a6b322d542:~# lunch 1
-root@29a6b322d542:~# mp -j12
+```bash
+cd Software
+make check          # list missing host packages
+make boot           # BL31 + U-Boot
+make kernel         # kernel .deb packages
+make rootfs         # Debian root filesystem
+make image          # out/chameleon-trixie-<date>.img
 ```
 
-### Mainline
+Write the image to an SD card, replacing `/dev/sdX` with your card (picking the wrong device destroys that disk):
 
-https://github.com/dumtux/Allwinner-H616
+```bash
+sudo dd if=out/chameleon-trixie-*.img of=/dev/sdX bs=4M conv=fsync status=progress
+```
 
-## Flash Firmware
-
-### Allwinner Proprietary image (Android, Tina Linux, BSP Debian)
-
-The following mainly introduces the method of flash with PhoenixSuit. The flash method of LiveSuit and PhoenixUSBPro is similar.
-
-Download PhoenixSuit：[PhoenixSuit](https://www.aw-ol.com/downloads/resources/13)
-
-Before using PhoenixSuit, you need to install the driver at the same time: [Allwinner USB Driver](https://www.aw-ol.com/downloads/resources/15)
-
-> Enterprise developers will also install the Allwinner USB driver when installing APST, so there is no need to install it separately
-
-Specific steps are as follows:
-
-1. Open PhoenixSuit, when the device is powered on and connected to the PC, PhoenixSuit will prompt to recognize the device;
-2. Click `One-click flash-browse` to select the firmware to be flashed;
-3. Click `Upgrade now`, then a restart command will be sent to the device through USB, the device will restart with the programming logo, and enter the flash mode in the restart stage;
-4.  When the device returns to boot, it will be automatically programmed, and you can see that the progress bar of PhoenixSuit is moving;
-5. After the flash is successful, the device restarts.
-
-If the software cannot automatically connect to the development board, please follow the steps below to force to the download mode:
-
-1. Power on the development board, press and hold the FEL button on the board
-2. Click the RST button
-3. After the PC is connected to the development board, release the FEL button
-4. Just wait for the download
-
-![image-20210310195432915.png](Bitmap/image-20210310195432915.png)
-
-### Mainline Linux (Armbian, Ubuntu, Mainline Buildroot, and so on..)
-
-https://github.com/dumtux/Allwinner-H616
-
-Firmware based on the mainline can be directly accessed by using the `dd` command
-
+See [Software/README.md](Software/README.md) for what has been tested on the board, how to install to eMMC, composite video and the 40-pin overlays.
